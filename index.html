@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wetter nach Ort</title>
+  <link rel="preconnect" href="https://api.fontshare.com">
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&f[]=boska@400,500,700&display=swap" rel="stylesheet">
+  <style>
+    :root, [data-theme="light"] {
+      --text-xs: clamp(0.75rem, 0.7rem + 0.25vw, 0.875rem);
+      --text-sm: clamp(0.875rem, 0.8rem + 0.35vw, 1rem);
+      --text-base: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+      --text-lg: clamp(1.125rem, 1rem + 0.75vw, 1.5rem);
+      --text-xl: clamp(1.5rem, 1.2rem + 1.25vw, 2.25rem);
+      --text-2xl: clamp(2rem, 1.2rem + 2.5vw, 3.5rem);
+      --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+      --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem; --space-10: 2.5rem;
+      --space-12: 3rem; --space-16: 4rem; --space-20: 5rem;
+      --color-bg: #f7f6f2; --color-surface: #f9f8f5; --color-surface-2: #fbfbf9; --color-surface-offset: #edeae5;
+      --color-border: #d4d1ca; --color-divider: #dcd9d5; --color-text: #28251d; --color-text-muted: #6f6d67;
+      --color-text-faint: #9e9b94; --color-text-inverse: #f9f8f4; --color-primary: #01696f; --color-primary-hover: #0c4e54;
+      --color-primary-highlight: #d7e4e1; --color-error: #a12c7b; --shadow-sm: 0 1px 2px oklch(0.2 0.01 80 / 0.06);
+      --shadow-md: 0 8px 24px oklch(0.2 0.01 80 / 0.09); --radius-sm: 0.5rem; --radius-md: 0.8rem; --radius-lg: 1.2rem;
+      --radius-full: 9999px; --transition-interactive: 180ms cubic-bezier(0.16, 1, 0.3, 1); --font-display: 'Boska', Georgia, serif;
+      --font-body: 'Satoshi', Arial, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme]) {
+        --color-bg: #171614; --color-surface: #1c1b19; --color-surface-2: #201f1d; --color-surface-offset: #22211f;
+        --color-border: #393836; --color-divider: #262523; --color-text: #cdccca; --color-text-muted: #989692; --color-text-faint: #73716d;
+        --color-text-inverse: #1b1a18; --color-primary: #4f98a3; --color-primary-hover: #227f8b; --color-primary-highlight: #293436;
+        --color-error: #d163a7; --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.2); --shadow-md: 0 12px 32px oklch(0 0 0 / 0.35);
+      }
+    }
+    [data-theme="dark"] {
+      --color-bg: #171614; --color-surface: #1c1b19; --color-surface-2: #201f1d; --color-surface-offset: #22211f;
+      --color-border: #393836; --color-divider: #262523; --color-text: #cdccca; --color-text-muted: #989692; --color-text-faint: #73716d;
+      --color-text-inverse: #1b1a18; --color-primary: #4f98a3; --color-primary-hover: #227f8b; --color-primary-highlight: #293436;
+      --color-error: #d163a7; --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.2); --shadow-md: 0 12px 32px oklch(0 0 0 / 0.35);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; text-size-adjust: none; }
+    body {
+      min-height: 100dvh; line-height: 1.6; font-family: var(--font-body); font-size: var(--text-base); color: var(--color-text);
+      background: radial-gradient(circle at top right, color-mix(in oklab, var(--color-primary) 10%, transparent), transparent 28%), linear-gradient(180deg, var(--color-bg), var(--color-surface));
+    }
+    img, svg { display: block; max-width: 100%; height: auto; }
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; border: none; background: none; }
+    a { color: inherit; }
+    :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; border-radius: var(--radius-sm); }
+    .skip-link { position: absolute; left: var(--space-4); top: -3rem; background: var(--color-primary); color: var(--color-text-inverse); padding: var(--space-2) var(--space-4); border-radius: var(--radius-full); z-index: 20; }
+    .skip-link:focus { top: var(--space-4); }
+    .shell { width: min(1100px, calc(100% - 2rem)); margin: 0 auto; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-4) 0; }
+    .brand { display: flex; align-items: center; gap: var(--space-3); text-decoration: none; }
+    .brand-mark { width: 2.6rem; height: 2.6rem; padding: 0.45rem; border-radius: 0.9rem; background: var(--color-surface-2); border: 1px solid color-mix(in oklab, var(--color-text) 12%, transparent); box-shadow: var(--shadow-sm); }
+    .brand-name { font-size: var(--text-lg); font-family: var(--font-display); }
+    .theme-toggle { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; border-radius: var(--radius-full); background: var(--color-surface-2); border: 1px solid color-mix(in oklab, var(--color-text) 12%, transparent); }
+    main { padding: var(--space-4) 0 var(--space-16); }
+    .hero { display: grid; gap: var(--space-8); align-items: start; padding: clamp(var(--space-8), 5vw, var(--space-16)) 0; }
+    .hero-card, .panel { background: color-mix(in oklab, var(--color-surface) 78%, transparent); border: 1px solid color-mix(in oklab, var(--color-text) 10%, transparent); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); backdrop-filter: blur(10px); }
+    .hero-card { display: grid; gap: var(--space-6); padding: clamp(var(--space-6), 4vw, var(--space-10)); }
+    .eyebrow { display: inline-flex; align-items: center; gap: var(--space-2); width: fit-content; padding: var(--space-2) var(--space-3); border-radius: var(--radius-full); background: var(--color-primary-highlight); color: var(--color-primary); font-size: var(--text-xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+    h1 { font-family: var(--font-display); font-size: var(--text-2xl); line-height: 1; max-width: 11ch; }
+    .lead { max-width: 58ch; color: var(--color-text-muted); }
+    .search-form { display: grid; gap: var(--space-4); align-items: end; }
+    .field-group { display: grid; gap: var(--space-2); position: relative; }
+    .field-label { font-size: var(--text-sm); font-weight: 700; }
+    .field-row { display: grid; grid-template-columns: 1fr; gap: var(--space-3); }
+    input[type="text"] { width: 100%; min-height: 52px; padding: 0 var(--space-4); border-radius: var(--radius-md); border: 1px solid var(--color-border); background: var(--color-surface-2); }
+    .btn { min-height: 52px; padding: 0 var(--space-5); border-radius: var(--radius-md); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); transition: transform var(--transition-interactive), background var(--transition-interactive), border-color var(--transition-interactive); }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: var(--color-primary); color: var(--color-text-inverse); }
+    .btn-primary:hover { background: var(--color-primary-hover); }
+    .btn-secondary { background: var(--color-surface-2); border: 1px solid color-mix(in oklab, var(--color-text) 12%, transparent); }
+    .hint { font-size: var(--text-sm); color: var(--color-text-muted); }
+    .status { min-height: 1.5em; color: var(--color-text-muted); font-size: var(--text-sm); }
+    .status.error { color: var(--color-error); }
+    .suggestions { position: absolute; left: 0; right: 0; top: calc(100% + 0.35rem); display: grid; gap: var(--space-2); padding: var(--space-2); background: var(--color-surface-2); border: 1px solid color-mix(in oklab, var(--color-text) 10%, transparent); border-radius: var(--radius-md); box-shadow: var(--shadow-md); z-index: 10; }
+    .suggestion-item { min-height: 44px; text-align: left; padding: var(--space-3); border-radius: calc(var(--radius-md) - 0.25rem); }
+    .suggestion-item:hover, .suggestion-item:focus-visible { background: var(--color-primary-highlight); }
+    .suggestion-main { font-weight: 700; }
+    .suggestion-sub { font-size: var(--text-sm); color: var(--color-text-muted); }
+    .results { display: grid; gap: var(--space-6); grid-template-columns: repeat(12, 1fr); opacity: 0; transform: translateY(8px); transition: opacity 220ms ease, transform 220ms ease; }
+    .results.visible { opacity: 1; transform: translateY(0); }
+    .panel { padding: var(--space-6); }
+    .summary, .details, .days { grid-column: span 12; }
+    .location-line { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; color: var(--color-text-muted); }
+    .temp { font-size: clamp(2.75rem, 1.8rem + 5vw, 5rem); line-height: 1; font-family: var(--font-display); margin: var(--space-4) 0 var(--space-3); }
+    .weather-text { font-size: var(--text-lg); }
+    .meta-grid, .day-grid { display: grid; gap: var(--space-4); margin-top: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+    .stat, .day-card { background: color-mix(in oklab, var(--color-surface-2) 90%, transparent); border: 1px solid color-mix(in oklab, var(--color-text) 9%, transparent); border-radius: var(--radius-md); padding: var(--space-4); }
+    .stat-label, .day-label { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-text-faint); }
+    .stat-value { font-size: var(--text-lg); font-weight: 700; margin-top: var(--space-1); }
+    .forecast-title { font-size: var(--text-lg); margin-bottom: var(--space-3); }
+    .day-card strong { display: block; font-size: var(--text-lg); margin: var(--space-1) 0; }
+    .footer-note { padding: var(--space-8) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); border-top: 1px solid var(--color-divider); margin-top: var(--space-10); }
+    [hidden] { display: none !important; }
+    @media (min-width: 760px) {
+      .hero { grid-template-columns: 1.15fr 0.85fr; }
+      .field-row { grid-template-columns: 1fr auto auto; }
+      .summary { grid-column: span 7; }
+      .details { grid-column: span 5; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#content">Zum Inhalt springen</a>
+  <div class="shell">
+    <header>
+      <a class="brand" href="#top" aria-label="Startseite Wetter nach Ort">
+        <svg class="brand-mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <path d="M18 39c0-8.8 7.2-16 16-16 6.4 0 12 3.8 14.5 9.3 5.2.6 9.2 5 9.2 10.3 0 5.8-4.7 10.4-10.4 10.4H22.8C15.7 53 10 47.3 10 40.2 10 33.8 14.7 28.5 21 27.5" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M22 15l4-6 4 6" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M26 10v20" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/>
+        </svg>
+        <div>
+          <div class="brand-name">Wetter nach Ort</div>
+          <div class="hint">PLZ, Stadt oder Land eingeben</div>
+        </div>
+      </a>
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Farbschema wechseln">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+      </button>
+    </header>
+
+    <main id="content">
+      <section class="hero">
+        <div class="hero-card">
+          <span class="eyebrow">Europa-Suche</span>
+          <div>
+            <h1>Wetter für Stadt, PLZ oder Land</h1>
+            <p class="lead">Du kannst jetzt freie Begriffe eingeben, zum Beispiel Frankfurt, 75001, Paris, Frankreich oder Spanien. Die Suche versucht automatisch, passende Orte in Europa zu erkennen.</p>
+          </div>
+
+          <form class="search-form" id="weatherForm" autocomplete="off">
+            <div class="field-group">
+              <label class="field-label" for="queryInput">Ort suchen</label>
+              <div class="field-row">
+                <input id="queryInput" name="queryInput" type="text" minlength="2" placeholder="z. B. Frankfurt, 60311, Paris oder Italien" aria-describedby="query-hint" aria-expanded="false" aria-controls="suggestions" required />
+                <button class="btn btn-primary" type="submit">Wetter laden</button>
+                <button class="btn btn-secondary" type="button" id="demoBtn">Beispiel</button>
+              </div>
+              <div class="suggestions" id="suggestions" hidden></div>
+              <p class="hint" id="query-hint">Die Suche erkennt Postleitzahlen, Städtenamen und Länder. Bei mehreren Treffern kannst du einen Vorschlag auswählen.</p>
+            </div>
+            <p class="status" id="status" aria-live="polite"></p>
+          </form>
+        </div>
+
+        <aside class="panel">
+          <p class="forecast-title">Suchbeispiele</p>
+          <div class="meta-grid">
+            <div class="stat"><div class="stat-label">PLZ</div><div class="stat-value">60311</div></div>
+            <div class="stat"><div class="stat-label">Stadt</div><div class="stat-value">Frankfurt</div></div>
+            <div class="stat"><div class="stat-label">Land</div><div class="stat-value">Portugal</div></div>
+            <div class="stat"><div class="stat-label">Kombiniert</div><div class="stat-value">Paris, Frankreich</div></div>
+          </div>
+        </aside>
+      </section>
+
+      <section class="results" id="results" aria-live="polite" hidden>
+        <article class="panel summary">
+          <div class="location-line"><span id="locationBadge" class="eyebrow">Ort</span><span id="coords" class="hint"></span></div>
+          <div class="temp" id="temperature">--°C</div>
+          <p class="weather-text" id="weatherText">Noch keine Daten geladen.</p>
+          <div class="meta-grid">
+            <div class="stat"><div class="stat-label">Gefühlt</div><div class="stat-value" id="apparentTemp">--</div></div>
+            <div class="stat"><div class="stat-label">Wind</div><div class="stat-value" id="windSpeed">--</div></div>
+            <div class="stat"><div class="stat-label">Luftfeuchte</div><div class="stat-value" id="humidity">--</div></div>
+            <div class="stat"><div class="stat-label">Zeit</div><div class="stat-value" id="currentTime">--</div></div>
+          </div>
+        </article>
+
+        <article class="panel details">
+          <p class="forecast-title">Heute</p>
+          <div class="meta-grid">
+            <div class="stat"><div class="stat-label">Max</div><div class="stat-value" id="tempMax">--</div></div>
+            <div class="stat"><div class="stat-label">Min</div><div class="stat-value" id="tempMin">--</div></div>
+            <div class="stat"><div class="stat-label">Regen</div><div class="stat-value" id="precip">--</div></div>
+            <div class="stat"><div class="stat-label">Code</div><div class="stat-value" id="wmoCode">--</div></div>
+          </div>
+        </article>
+
+        <article class="panel days">
+          <p class="forecast-title">Nächste Tage</p>
+          <div class="day-grid" id="dayGrid"></div>
+        </article>
+      </section>
+
+      <p class="footer-note">Wetterdaten von <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>.</p>
+    </main>
+  </div>
+
+  <script>
+    const form = document.getElementById('weatherForm');
+    const queryInput = document.getElementById('queryInput');
+    const statusEl = document.getElementById('status');
+    const resultsEl = document.getElementById('results');
+    const demoBtn = document.getElementById('demoBtn');
+    const suggestionsEl = document.getElementById('suggestions');
+    const themeToggle = document.querySelector('[data-theme-toggle]');
+    const root = document.documentElement;
+
+    const europeCodes = ['AL','AD','AT','BY','BE','BA','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IS','IE','IT','XK','LV','LI','LT','LU','MT','MD','MC','ME','NL','MK','NO','PL','PT','RO','SM','RS','SK','SI','ES','SE','CH','UA','GB','VA'];
+    const weatherMap = {0:'Klarer Himmel',1:'Überwiegend klar',2:'Teilweise bewölkt',3:'Bedeckt',45:'Nebel',48:'Reifnebel',51:'Leichter Nieselregen',53:'Mäßiger Nieselregen',55:'Starker Nieselregen',61:'Leichter Regen',63:'Mäßiger Regen',65:'Starker Regen',66:'Gefrierender Regen',67:'Starker gefrierender Regen',71:'Leichter Schneefall',73:'Mäßiger Schneefall',75:'Starker Schneefall',77:'Schneegriesel',80:'Leichte Regenschauer',81:'Regenschauer',82:'Heftige Regenschauer',85:'Leichte Schneeschauer',86:'Starke Schneeschauer',95:'Gewitter',96:'Gewitter mit leichtem Hagel',99:'Gewitter mit starkem Hagel'};
+    let activeTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    let selectedPlace = null;
+    let suggestionItems = [];
+    let debounceTimer;
+
+    function setTheme(theme) {
+      root.setAttribute('data-theme', theme);
+      themeToggle.innerHTML = theme === 'dark'
+        ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>'
+        : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+    }
+    setTheme(activeTheme);
+    themeToggle.addEventListener('click', () => { activeTheme = activeTheme === 'dark' ? 'light' : 'dark'; setTheme(activeTheme); });
+
+    function setStatus(message, isError = false) {
+      statusEl.textContent = message;
+      statusEl.classList.toggle('error', isError);
+    }
+
+    function formatTemp(value) { return `${Math.round(value)}°C`; }
+    function formatDate(dateString, locale = 'de-DE', options = {}) { return new Intl.DateTimeFormat(locale, options).format(new Date(dateString)); }
+    function isLikelyPostalCode(value) { return /^[A-Za-z0-9\- ]{3,10}$/.test(value) && /\d/.test(value); }
+
+    function normalizeResults(results = [], originalQuery = '') {
+      const query = originalQuery.trim().toLowerCase();
+      return results
+        .filter(item => item && item.latitude && item.longitude)
+        .filter(item => !item.country_code || europeCodes.includes(item.country_code))
+        .sort((a, b) => {
+          const aName = `${a.name || ''} ${a.country || ''}`.toLowerCase();
+          const bName = `${b.name || ''} ${b.country || ''}`.toLowerCase();
+          const aExact = aName === query ? 1 : 0;
+          const bExact = bName === query ? 1 : 0;
+          const aStarts = aName.startsWith(query) ? 1 : 0;
+          const bStarts = bName.startsWith(query) ? 1 : 0;
+          return bExact - aExact || bStarts - aStarts || (b.population || 0) - (a.population || 0);
+        })
+        .slice(0, 6);
+    }
+
+    function placeLabel(place) {
+      return [place.name, place.admin1, place.country].filter(Boolean).join(', ');
+    }
+
+    function clearSuggestions() {
+      suggestionItems = [];
+      suggestionsEl.innerHTML = '';
+      suggestionsEl.hidden = true;
+      queryInput.setAttribute('aria-expanded', 'false');
+    }
+
+    function renderSuggestions(items) {
+      clearSuggestions();
+      if (!items.length) return;
+      suggestionItems = items;
+      suggestionsEl.hidden = false;
+      queryInput.setAttribute('aria-expanded', 'true');
+      items.forEach((place, index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'suggestion-item';
+        button.innerHTML = `<div class="suggestion-main">${place.name}</div><div class="suggestion-sub">${[place.admin1, place.country, place.postcodes?.[0]].filter(Boolean).join(' · ')}</div>`;
+        button.addEventListener('click', () => selectPlace(place));
+        if (index === 0) button.dataset.default = 'true';
+        suggestionsEl.appendChild(button);
+      });
+    }
+
+    function selectPlace(place) {
+      selectedPlace = place;
+      queryInput.value = placeLabel(place);
+      clearSuggestions();
+      setStatus(`Ausgewählt: ${placeLabel(place)}`);
+    }
+
+    async function geocodeQuery(query) {
+      const params = new URLSearchParams({
+        name: query,
+        count: '10',
+        language: 'de',
+        format: 'json'
+      });
+      const response = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${params.toString()}`);
+      if (!response.ok) throw new Error('Ortsuche fehlgeschlagen.');
+      const data = await response.json();
+      const all = normalizeResults(data.results || [], query);
+      if (!all.length) throw new Error('Kein passender Ort in Europa gefunden.');
+
+      const compactQuery = query.replace(/\s+/g, '');
+      const exactPostal = isLikelyPostalCode(query)
+        ? all.find(item => Array.isArray(item.postcodes) && item.postcodes.some(code => code.replace(/\s+/g, '') === compactQuery))
+        : null;
+
+      return { selected: exactPostal || all[0], all };
+    }
+
+    async function fetchWeather(lat, lon) {
+      const params = new URLSearchParams({
+        latitude: lat,
+        longitude: lon,
+        current: 'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code',
+        daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum',
+        timezone: 'auto',
+        forecast_days: '5'
+      });
+      const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`);
+      if (!response.ok) throw new Error('Wetterdaten konnten nicht geladen werden.');
+      return response.json();
+    }
+
+    function renderForecast(place, weather) {
+      document.getElementById('locationBadge').textContent = place.name;
+      document.getElementById('coords').textContent = [place.admin1, place.country, place.postcodes?.[0]].filter(Boolean).join(' · ');
+      document.getElementById('temperature').textContent = formatTemp(weather.current.temperature_2m);
+      document.getElementById('weatherText').textContent = weatherMap[weather.current.weather_code] || `Wettercode ${weather.current.weather_code}`;
+      document.getElementById('apparentTemp').textContent = formatTemp(weather.current.apparent_temperature);
+      document.getElementById('windSpeed').textContent = `${Math.round(weather.current.wind_speed_10m)} km/h`;
+      document.getElementById('humidity').textContent = `${Math.round(weather.current.relative_humidity_2m)} %`;
+      document.getElementById('currentTime').textContent = formatDate(weather.current.time, 'de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+      document.getElementById('tempMax').textContent = formatTemp(weather.daily.temperature_2m_max[0]);
+      document.getElementById('tempMin').textContent = formatTemp(weather.daily.temperature_2m_min[0]);
+      document.getElementById('precip').textContent = `${weather.daily.precipitation_sum[0].toFixed(1)} mm`;
+      document.getElementById('wmoCode').textContent = weatherMap[weather.daily.weather_code[0]] || weather.daily.weather_code[0];
+
+      const grid = document.getElementById('dayGrid');
+      grid.innerHTML = '';
+      weather.daily.time.forEach((day, index) => {
+        const article = document.createElement('article');
+        article.className = 'day-card';
+        article.innerHTML = `
+          <div class="day-label">${formatDate(day, 'de-DE', { weekday: 'long' })}</div>
+          <strong>${formatTemp(weather.daily.temperature_2m_max[index])}</strong>
+          <div class="hint">Min. ${formatTemp(weather.daily.temperature_2m_min[index])}</div>
+          <div style="margin-top: .5rem;">${weatherMap[weather.daily.weather_code[index]] || 'Wetter'}</div>
+          <div class="hint" style="margin-top: .25rem;">Niederschlag ${weather.daily.precipitation_sum[index].toFixed(1)} mm</div>
+        `;
+        grid.appendChild(article);
+      });
+      resultsEl.hidden = false;
+      requestAnimationFrame(() => resultsEl.classList.add('visible'));
+    }
+
+    async function loadWeather(place) {
+      setStatus('Wetterdaten werden geladen …');
+      const weather = await fetchWeather(place.latitude, place.longitude);
+      renderForecast(place, weather);
+      setStatus(`Daten für ${placeLabel(place)} geladen.`);
+    }
+
+    async function handleSearch(event) {
+      event.preventDefault();
+      const query = queryInput.value.trim();
+      resultsEl.classList.remove('visible');
+      if (query.length < 2) {
+        setStatus('Bitte mindestens 2 Zeichen eingeben.', true);
+        resultsEl.hidden = true;
+        return;
+      }
+      try {
+        let place = selectedPlace;
+        if (!place || query !== placeLabel(place)) {
+          setStatus('Ort wird gesucht …');
+          const result = await geocodeQuery(query);
+          place = result.selected;
+          selectedPlace = place;
+          renderSuggestions(result.all);
+          if (result.all.length > 1) {
+            setStatus('Mehrere Treffer gefunden. Der beste Treffer wurde geladen, du kannst unten auch einen anderen Vorschlag wählen.');
+          }
+        }
+        await loadWeather(place);
+      } catch (error) {
+        resultsEl.hidden = true;
+        setStatus(error.message || 'Es ist ein Fehler aufgetreten.', true);
+      }
+    }
+
+    queryInput.addEventListener('input', () => {
+      selectedPlace = null;
+      clearTimeout(debounceTimer);
+      const query = queryInput.value.trim();
+      if (query.length < 2) {
+        clearSuggestions();
+        return;
+      }
+      debounceTimer = setTimeout(async () => {
+        try {
+          const result = await geocodeQuery(query);
+          renderSuggestions(result.all);
+        } catch {
+          clearSuggestions();
+        }
+      }, 250);
+    });
+
+    queryInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') clearSuggestions();
+      if (event.key === 'Enter' && !suggestionsEl.hidden && suggestionItems.length && !selectedPlace) {
+        event.preventDefault();
+        selectPlace(suggestionItems[0]);
+        form.requestSubmit();
+      }
+    });
+
+    document.addEventListener('click', (event) => {
+      if (!suggestionsEl.contains(event.target) && event.target !== queryInput) clearSuggestions();
+    });
+
+    form.addEventListener('submit', handleSearch);
+    demoBtn.addEventListener('click', () => {
+      queryInput.value = 'Frankfurt';
+      selectedPlace = null;
+      form.requestSubmit();
+    });
+  </script>
+</body>
+</html>
