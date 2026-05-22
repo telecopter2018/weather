@@ -6,6 +6,7 @@
   <title>Wetter nach Ort</title>
   <link rel="preconnect" href="https://api.fontshare.com">
   <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&f[]=boska@400,500,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
   <style>
     :root, [data-theme="light"] {
       --text-xs: clamp(0.75rem, 0.7rem + 0.25vw, 0.875rem);
@@ -86,7 +87,7 @@
     .results { display: grid; gap: var(--space-6); grid-template-columns: repeat(12, 1fr); opacity: 0; transform: translateY(8px); transition: opacity 220ms ease, transform 220ms ease; }
     .results.visible { opacity: 1; transform: translateY(0); }
     .panel { padding: var(--space-6); }
-    .summary, .details, .days { grid-column: span 12; }
+    .summary, .details, .days, .map-panel { grid-column: span 12; }
     .location-line { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; color: var(--color-text-muted); }
     .temp { font-size: clamp(2.75rem, 1.8rem + 5vw, 5rem); line-height: 1; font-family: var(--font-display); margin: var(--space-4) 0 var(--space-3); }
     .weather-text { font-size: var(--text-lg); }
@@ -96,6 +97,9 @@
     .stat-value { font-size: var(--text-lg); font-weight: 700; margin-top: var(--space-1); }
     .forecast-title { font-size: var(--text-lg); margin-bottom: var(--space-3); }
     .day-card strong { display: block; font-size: var(--text-lg); margin: var(--space-1) 0; }
+    .map-wrap { height: 320px; border-radius: 1rem; overflow: hidden; background: var(--color-surface-offset); border: 1px solid color-mix(in oklab, var(--color-text) 8%, transparent); }
+    #map { width: 100%; height: 100%; }
+    .custom-pin { background: transparent; border: none; }
     .footer-note { padding: var(--space-8) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); border-top: 1px solid var(--color-divider); margin-top: var(--space-10); }
     [hidden] { display: none !important; }
     @media (min-width: 760px) {
@@ -103,6 +107,7 @@
       .field-row { grid-template-columns: 1fr auto auto; }
       .summary { grid-column: span 7; }
       .details { grid-column: span 5; }
+      .map-panel { grid-column: span 12; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
@@ -135,7 +140,7 @@
           <span class="eyebrow">Europa-Suche</span>
           <div>
             <h1>Wetter für Stadt, PLZ oder Land</h1>
-            <p class="lead">Du kannst jetzt freie Begriffe eingeben, zum Beispiel Frankfurt, 75001, Paris, Frankreich oder Spanien. Die Suche versucht automatisch, passende Orte in Europa zu erkennen.</p>
+            <p class="lead">Du kannst freie Begriffe eingeben, zum Beispiel Frankfurt, 75001, Paris, Frankreich oder Spanien. Die Suche erkennt passende Orte in Europa und zeigt anschließend auch eine kleine Karte mit Markierung.</p>
           </div>
 
           <form class="search-form" id="weatherForm" autocomplete="off">
@@ -187,16 +192,22 @@
           </div>
         </article>
 
+        <article class="panel map-panel" id="mapPanel" hidden>
+          <p class="forecast-title">Karte</p>
+          <div class="map-wrap"><div id="map" aria-label="Karte mit markierter Position"></div></div>
+        </article>
+
         <article class="panel days">
           <p class="forecast-title">Nächste Tage</p>
           <div class="day-grid" id="dayGrid"></div>
         </article>
       </section>
 
-      <p class="footer-note">Wetterdaten von <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>.</p>
+      <p class="footer-note">Wetterdaten von <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Kartendarstellung mit Leaflet und OpenStreetMap.</p>
     </main>
   </div>
 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script>
     const form = document.getElementById('weatherForm');
     const queryInput = document.getElementById('queryInput');
@@ -206,6 +217,7 @@
     const suggestionsEl = document.getElementById('suggestions');
     const themeToggle = document.querySelector('[data-theme-toggle]');
     const root = document.documentElement;
+    const mapPanel = document.getElementById('mapPanel');
 
     const europeCodes = ['AL','AD','AT','BY','BE','BA','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IS','IE','IT','XK','LV','LI','LT','LU','MT','MD','MC','ME','NL','MK','NO','PL','PT','RO','SM','RS','SK','SI','ES','SE','CH','UA','GB','VA'];
     const weatherMap = {0:'Klarer Himmel',1:'Überwiegend klar',2:'Teilweise bewölkt',3:'Bedeckt',45:'Nebel',48:'Reifnebel',51:'Leichter Nieselregen',53:'Mäßiger Nieselregen',55:'Starker Nieselregen',61:'Leichter Regen',63:'Mäßiger Regen',65:'Starker Regen',66:'Gefrierender Regen',67:'Starker gefrierender Regen',71:'Leichter Schneefall',73:'Mäßiger Schneefall',75:'Starker Schneefall',77:'Schneegriesel',80:'Leichte Regenschauer',81:'Regenschauer',82:'Heftige Regenschauer',85:'Leichte Schneeschauer',86:'Starke Schneeschauer',95:'Gewitter',96:'Gewitter mit leichtem Hagel',99:'Gewitter mit starkem Hagel'};
@@ -213,6 +225,8 @@
     let selectedPlace = null;
     let suggestionItems = [];
     let debounceTimer;
+    let map;
+    let marker;
 
     function setTheme(theme) {
       root.setAttribute('data-theme', theme);
@@ -266,13 +280,12 @@
       suggestionItems = items;
       suggestionsEl.hidden = false;
       queryInput.setAttribute('aria-expanded', 'true');
-      items.forEach((place, index) => {
+      items.forEach((place) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'suggestion-item';
         button.innerHTML = `<div class="suggestion-main">${place.name}</div><div class="suggestion-sub">${[place.admin1, place.country, place.postcodes?.[0]].filter(Boolean).join(' · ')}</div>`;
         button.addEventListener('click', () => selectPlace(place));
-        if (index === 0) button.dataset.default = 'true';
         suggestionsEl.appendChild(button);
       });
     }
@@ -285,12 +298,7 @@
     }
 
     async function geocodeQuery(query) {
-      const params = new URLSearchParams({
-        name: query,
-        count: '10',
-        language: 'de',
-        format: 'json'
-      });
+      const params = new URLSearchParams({ name: query, count: '10', language: 'de', format: 'json' });
       const response = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${params.toString()}`);
       if (!response.ok) throw new Error('Ortsuche fehlgeschlagen.');
       const data = await response.json();
@@ -317,6 +325,39 @@
       const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`);
       if (!response.ok) throw new Error('Wetterdaten konnten nicht geladen werden.');
       return response.json();
+    }
+
+    function renderMap(place) {
+      mapPanel.hidden = false;
+      const lat = place.latitude;
+      const lon = place.longitude;
+
+      if (!map) {
+        map = L.map('map', { scrollWheelZoom: false }).setView([lat, lon], 10);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
+        }).addTo(map);
+      } else {
+        map.setView([lat, lon], 10);
+      }
+
+      const pinIcon = L.divIcon({
+        className: 'custom-pin',
+        html: '<div style="position:relative;width:26px;height:26px;"><div style="width:26px;height:26px;background:#d62828;border:3px solid white;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 8px 18px rgba(0,0,0,.22);"></div><div style="position:absolute;left:9px;top:9px;width:8px;height:8px;background:white;border-radius:50%;"></div></div>',
+        iconSize: [26, 26],
+        iconAnchor: [13, 26],
+        popupAnchor: [0, -24]
+      });
+
+      if (marker) {
+        marker.setLatLng([lat, lon]).setIcon(pinIcon);
+      } else {
+        marker = L.marker([lat, lon], { icon: pinIcon }).addTo(map);
+      }
+
+      marker.bindPopup(`<strong>${place.name}</strong><br>${[place.admin1, place.country].filter(Boolean).join(', ')}`).openPopup();
+      setTimeout(() => map.invalidateSize(), 150);
     }
 
     function renderForecast(place, weather) {
@@ -355,6 +396,7 @@
       setStatus('Wetterdaten werden geladen …');
       const weather = await fetchWeather(place.latitude, place.longitude);
       renderForecast(place, weather);
+      renderMap(place);
       setStatus(`Daten für ${placeLabel(place)} geladen.`);
     }
 
@@ -365,6 +407,7 @@
       if (query.length < 2) {
         setStatus('Bitte mindestens 2 Zeichen eingeben.', true);
         resultsEl.hidden = true;
+        mapPanel.hidden = true;
         return;
       }
       try {
@@ -375,13 +418,11 @@
           place = result.selected;
           selectedPlace = place;
           renderSuggestions(result.all);
-          if (result.all.length > 1) {
-            setStatus('Mehrere Treffer gefunden. Der beste Treffer wurde geladen, du kannst unten auch einen anderen Vorschlag wählen.');
-          }
         }
         await loadWeather(place);
       } catch (error) {
         resultsEl.hidden = true;
+        mapPanel.hidden = true;
         setStatus(error.message || 'Es ist ein Fehler aufgetreten.', true);
       }
     }
